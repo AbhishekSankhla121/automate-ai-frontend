@@ -10,29 +10,28 @@ import {
 } from "@/components/ui/card"
 import {
   Field,
-  FieldDescription,
   FieldGroup,
-  FieldLabel,
-  FieldSeparator,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import {FcGoogle} from "react-icons/fc"
 import { signInWithPopup } from "firebase/auth"
 import { auth, googleProvider } from "@/firebase"
 import { login } from "@/features/auth"
+import { useDispatch } from "react-redux"
+import { setUserData } from "@/redux/userSlice"
 export function LoginForm({
   className,
   ...props
 }) {
+  
 
+  const dispatch = useDispatch()
 
   const handleGoogleLogin=async()=>{
         try {
          const result = await signInWithPopup(auth ,googleProvider)
          const token =await result.user.getIdToken()
-         console.log("token",token)
-         const data = login(token)
-         console.log(data)
+         const data = await login(token)
+         dispatch(setUserData(data))
         } catch (error) {
             
         }
