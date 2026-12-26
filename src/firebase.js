@@ -1,6 +1,10 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import {getAuth, GoogleAuthProvider} from "firebase/auth"
+console.log(
+  "Firebase API Key loaded:",
+  Boolean(import.meta.env.VITE_FIREBASE_API_KEY)
+);
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: "fasalbazar-c1266.firebaseapp.com",
