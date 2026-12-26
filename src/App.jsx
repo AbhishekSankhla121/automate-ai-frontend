@@ -1,11 +1,15 @@
 import React from "react";
 import { Button } from "./components/ui/button";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import Login from "./pages/login";
 
 export default function App(){
   return <>
-    <div className="flex min-h-svh flex-col items-center justify-center">
-      <Button>Click me</Button>
-    </div>
-    <p>hello</p>
+   <BrowserRouter>
+   <Routes>
+    <Route path="/" element={<App/>}/>
+    <Route path="/login" element={<Login/>}/>
+   </Routes>
+   </BrowserRouter>
   </>
 }
