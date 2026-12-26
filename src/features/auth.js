@@ -14,7 +14,7 @@ export const login= async(token)=>{
 
 export const logout= async()=>{
     try {
-        const {data} = await api.get(`/api/v1/logut`)
+        const {data} = await api.get(`/api/v1/logout`)
         return data
     } catch (error) {
        console.log(error) 
