@@ -27,22 +27,10 @@ export default function App() {
   const { userData } = useSelector((state) => state.user);
   return (
     <Routes>
-      <Route
-        path="/"
-        element={userData ? <Home /> : <Navigate to={"/login"} />}
-      />
-      <Route
-        path="/agents"
-        element={userData ? <Agent /> : <Navigate to={"/login"} />}
-      />
-      <Route
-        path="/integrations"
-        element={userData ? <Integration /> : <Navigate to={"/login"} />}
-      />
-      <Route
-        path="/agents/new"
-        element={userData ? <CreateAgent /> : <Navigate to={"/login"} />}
-      />
+      <Route path="/" element={<Home />} />
+      <Route path="/agents" element={<Agent />} />
+      <Route path="/integrations" element={<Integration />} />
+      <Route path="/agents/new" element={<CreateAgent />} />
       <Route
         path="/login"
         element={userData ? <Navigate to={"/"} /> : <Login />}
