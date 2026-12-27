@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 import Agent from "./pages/Agent";
 import { Integration } from "./pages/Integration";
 import { CreateAgent } from "./pages/CreateAgent";
+import { chat } from "./features/chat";
 
 export default function App() {
   const dispatch = useDispatch();
@@ -16,6 +17,7 @@ export default function App() {
     const fetch = async () => {
       try {
         const data = await me();
+        const abc = await chat({ message: "hello" });
         dispatch(setUserData(data));
       } catch (error) {
         console.log(error);
