@@ -67,10 +67,12 @@ export default function Home() {
             <div className="flex items-center gap-2.5">
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  render={<Button variant="outline" className={iconBtn} />}
-                >
-                  <Workflow size={17} />
-                </DropdownMenuTrigger>
+                  render={
+                    <Button variant="outline" className={iconBtn}>
+                      <Workflow size={17} />
+                    </Button>
+                  }
+                />
                 <DropdownMenuContent
                   align="end"
                   className={`w-56 ${menuContent}`}
@@ -107,24 +109,25 @@ export default function Home() {
               </DropdownMenu>
 
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Open profile Menu"
-                    className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.05]"
-                  >
-                    {userData?.profilePicture ? (
-                      <img
-                        alt="Profile"
-                        src={userData?.profilePicture}
-                        referrerPolicy="no-referrer"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <UserRound size={17} className="text-zinc-300" />
-                    )}
-                  </button>
-                </DropdownMenuTrigger>
+                <DropdownMenuTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Open profile Menu"
+                      className="flex size-9 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.05]"
+                    >
+                      {userData?.profilePicture ? (
+                        <img
+                          alt="Profile"
+                          src={userData.profilePicture}
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <UserRound size={17} className="text-zinc-300" />
+                      )}
+                    </button>
+                  }
+                />
                 <DropdownMenuContent
                   align="end"
                   className={`w-64 ${menuContent}`}
