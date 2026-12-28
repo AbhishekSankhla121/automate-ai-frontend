@@ -25,7 +25,7 @@ import { logout } from "@/features/auth";
 import { setUserData } from "@/redux/userSlice";
 import { Textarea } from "@/components/ui/textarea";
 import { setSelectedAgent } from "@/redux/agentSlic";
-import { chat } from "@/features/chat";
+import { agentChat, chat } from "@/features/chat";
 
 const hideScrollbar =
   "[-ms-overflow-style:none] [scrollnar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -59,6 +59,8 @@ export default function Home() {
 
   const handleSubmit = async () => {
     try {
+      const msz = message;
+      setMessage("");
       setMessages((prev) => {
         return [
           ...prev,
@@ -69,7 +71,25 @@ export default function Home() {
         ];
       });
       if (!selectedAgent) {
-        const res = await chat({ message });
+        const res = await chat(msz);
+        setMessage("");
+        console.log(res?.response?.data?.message);
+        setMessages((prev) => {
+          return [
+            ...prev,
+            {
+              role: "assistant",
+              content:
+                res?.aiResponse ||
+                res?.response?.data?.message ||
+                "Something went wrong...",
+            },
+          ];
+        });
+
+        return;
+      } else {
+        const res = await agentChat(message, selectedAgent);
 
         console.log(res?.response?.data?.message);
         setMessages((prev) => {
@@ -84,7 +104,7 @@ export default function Home() {
             },
           ];
         });
-        setMessage("");
+
         return;
       }
     } catch (error) {}
