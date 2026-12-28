@@ -62,6 +62,11 @@ export function CreateAgent() {
         instructions,
         tools,
       });
+      if (data?.response?.data?.message) {
+        setLoading(false);
+        setError(data?.response?.data?.message);
+        return;
+      }
       console.log(data);
       setLoading(false);
       navigate("/agents");

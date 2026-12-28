@@ -14,7 +14,7 @@ const { data } = await api.post(`/api/v1/agent/create`, {
 });
         return data
     } catch (error) {
-       console.log(error) 
+       return error
     }
 }
 

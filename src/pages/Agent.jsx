@@ -2,8 +2,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { deleteAgentbyId, getAllAgents } from "@/features/agent";
 import {
+  setAgents,
+  setAgentsLoading,
+  setDelete,
+  setSelectedAgent,
+} from "@/redux/agentSlic";
+import {
   ArrowLeft,
-  ArrowRight,
   Bot,
   Plus,
   RefreshCcw,
@@ -12,6 +17,8 @@ import {
   Workflow,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+
 import { Link } from "react-router-dom";
 
 const darkPanel =
@@ -21,34 +28,35 @@ const whiteBtn =
   "rounded-xl border-0 bg-white text-zinc-900 hover:bg-zinc-200 hover:text-zinc-900";
 
 export default function Agent() {
-  const [agents, setAgent] = useState([]);
+  const { agents, agentsLoading: loading } = useSelector(
+    (state) => state.agent,
+  );
+  const dispatch = useDispatch();
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
+
   const fetchAgents = async () => {
-    setLoading(true);
     try {
+      dispatch(setAgentsLoading(true));
       const data = await getAllAgents();
-      setAgent(data.agent);
-      console.log(data);
-      setLoading(false);
+      dispatch(setAgents(data.agent));
+      dispatch(setAgentsLoading(false));
     } catch (error) {
       console.log(error);
-      setLoading(false);
-    }
-  };
-  const handleDelete = async (id) => {
-    try {
-      await deleteAgentbyId({ id });
-      setAgent((prev) => {
-        return prev.filter((e) => e?._id !== id);
-      });
-    } catch (error) {
-      console.log(error);
+      dispatch(setAgentsLoading(false));
     }
   };
   useEffect(() => {
     fetchAgents();
   }, []);
+
+  const handleDelete = async (id) => {
+    try {
+      await deleteAgentbyId({ id });
+      dispatch(setDelete(id));
+    } catch (error) {
+      console.log(error);
+    }
+  };
 
   const filteredAgent = agents?.filter((element, index) => {
     const query = search.toLowerCase();
@@ -123,7 +131,7 @@ export default function Agent() {
                   className={`h-10 rounded-xl border-white/10 pl-9 text-white backdrop-blur-xl placeholder:text-zinc-500 focus-visible:border-white/25 focus-visible:ring-white/10`}
                 />
               </div>
-              <p className="text-xs text-zinc-500">{agents.length} Agents</p>
+              <p className="text-xs text-zinc-500">{agents?.length} Agents</p>
             </div>
             {loading ? (
               <>
@@ -135,7 +143,7 @@ export default function Agent() {
                   <p className="text-sm">Loging Your Agents... </p>
                 </div>
               </>
-            ) : filteredAgent.length > 0 ? (
+            ) : filteredAgent?.length > 0 ? (
               <>
                 <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {filteredAgent.map((e, i) => {
@@ -174,6 +182,10 @@ export default function Agent() {
                               asChild
                               variant="ghost"
                               size="sm"
+                              onClick={(event) => {
+                                event.preventDefault();
+                                dispatch(setSelectedAgent(e?.name));
+                              }}
                               className={
                                 "h-8 gap-1.5 rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white"
                               }

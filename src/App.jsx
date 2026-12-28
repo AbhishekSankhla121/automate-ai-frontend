@@ -8,7 +8,8 @@ import Home from "./pages/Home";
 import Agent from "./pages/Agent";
 import { Integration } from "./pages/Integration";
 import { CreateAgent } from "./pages/CreateAgent";
-import { chat } from "./features/chat";
+import { setAgents, setAgentsLoading } from "./redux/agentSlic";
+import { getAllAgents } from "./features/agent";
 
 export default function App() {
   const dispatch = useDispatch();
@@ -17,13 +18,28 @@ export default function App() {
     const fetch = async () => {
       try {
         const data = await me();
-        const abc = await chat({ message: "hello" });
+
         dispatch(setUserData(data));
       } catch (error) {
         console.log(error);
       }
     };
     fetch();
+  }, []);
+
+  const fetchAgents = async () => {
+    try {
+      dispatch(setAgentsLoading(true));
+      const data = await getAllAgents();
+      dispatch(setAgents(data.agent));
+      dispatch(setAgentsLoading(false));
+    } catch (error) {
+      console.log(error);
+      dispatch(setAgentsLoading(false));
+    }
+  };
+  useEffect(() => {
+    fetchAgents();
   }, []);
 
   const { userData } = useSelector((state) => state.user);

@@ -11,5 +11,6 @@ const { data } = await api.post(`/api/v1/chat`, {
         return data
     } catch (error) {
        console.log(error) 
+       return error
     }
 }
