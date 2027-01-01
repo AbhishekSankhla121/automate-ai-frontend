@@ -1,14 +1,19 @@
 import {
   ArrowUp,
   Bot,
+  Calendar,
   Check,
   ChevronDown,
+  Clock,
   ImagePlus,
   LogOut,
+  Mail,
   Plus,
   Settings2,
+  Trash2,
   UserRound,
   Workflow,
+  X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -20,12 +25,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useDispatch, useSelector } from "react-redux";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { logout } from "@/features/auth";
 import { setUserData } from "@/redux/userSlice";
 import { Textarea } from "@/components/ui/textarea";
 import { setSelectedAgent } from "@/redux/agentSlic";
-import { agentChat, chat } from "@/features/chat";
+import { agentChat, chat, resumeChat } from "@/features/chat";
+import { FaInstagram } from "react-icons/fa";
 
 const hideScrollbar =
   "[-ms-overflow-style:none] [scrollnar-width:none] [&::-webkit-scrollbar]:hidden";
@@ -46,6 +52,15 @@ export default function Home() {
   const dispatch = useDispatch();
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [uploadImage, setUploadImage] = useState(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(null);
+  const [approvalLoading, setApprovalLoading] = useState(false);
+  const fileInputRef = useRef(null);
+  const [aiLoading, setAiLoading] = useState(false);
+
   const handleLogout = async () => {
     try {
       setLogoutLoding(true);
@@ -56,24 +71,188 @@ export default function Home() {
       console.log(error);
     }
   };
-
-  const handleSubmit = async () => {
+  const clearSelectedImage = () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setSelectedImage(null);
+    setImagePreview("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+  const handleSelectImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      return;
+    }
+    if (!file.type.startsWith("image/")) {
+      setMessages((prev) => {
+        return [
+          ...prev,
+          {
+            role: "assistant",
+            content: "Please select a valid image file.",
+          },
+        ];
+      });
+      return;
+    }
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+  const createPendingApproval = (res) => {
+    const approvalData = res.interrupts?.[0].value;
+    if (!approvalData) return false;
+    if (approvalData.type === "email_approval") {
+      setPendingApproval({
+        type: "email",
+        email: {
+          to: approvalData.email.to || "",
+          subject: approvalData.email.subject || "",
+          body: approvalData.email.body || "",
+        },
+      });
+      setMessages((prev) => {
+        return [
+          ...prev,
+          {
+            role: "assistant",
+            content: approvalData?.messages || "something went wrong",
+          },
+        ];
+      });
+      return true;
+    }
+    if (approvalData.type === "calender_event_approval") {
+      setPendingApproval({
+        type: "calendar",
+        event: {
+          summary: approvalData.event.summary ?? "",
+          description: approvalData.event.description ?? "",
+          startDateTime: approvalData.event.startDateTime ?? "",
+          endDateTime: approvalData.event.endDateTime ?? "",
+          timeZone: approvalData.event.timeZone ?? "Asia/Kolkata",
+        },
+      });
+      setMessages((prev) => {
+        return [
+          ...prev,
+          {
+            role: "assistant",
+            content: approvalData?.messages || "something went wrong",
+          },
+        ];
+      });
+      return true;
+    }
+    if (approvalData.type === "instagram_post_approval") {
+      setPendingApproval({
+        type: "instagram",
+        imageUrl: approvalData.imageUrl,
+        caption: approvalData.caption,
+      });
+      setMessages((prev) => {
+        return [
+          ...prev,
+          {
+            role: "assistant",
+            content: approvalData?.messages || "something went wrong",
+          },
+        ];
+      });
+      return true;
+    }
+    return false;
+  };
+  const uploadTOCloudinary = async () => {
+    if (uploadImage?.secure_url) return uploadImage;
+    if (!selectedImage) return null;
+    const cloudinaryCloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+    const cloudinaryUploadPreset = import.meta.env
+      .VITE_CLOUDINARY_UPLOAD_PRESET;
+    if (!cloudinaryCloudName || !cloudinaryUploadPreset) {
+      throw new Error("Cloudinart config missing ");
+    }
+    setImageUploading(true);
     try {
+      const formData = new FormData();
+      formData.append("file", selectedImage);
+      formData.append("upload_preset", cloudinaryUploadPreset);
+      formData.append("folder", "automate-ai/instagram");
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${cloudinaryCloudName}/image/upload`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const data = await response.json();
+      if (!response.ok || !data?.secure_url) {
+        throw new Error(
+          data?.error?.message || "Cloudinary image upload failed",
+        );
+      }
+
+      const image = {
+        secure_url: data.secure_url,
+        public_id: data.public_id,
+        width: data.width,
+        height: data.height,
+        format: data.format,
+      };
+      console.log("image_url", image.secure_url);
+      setUploadImage(image);
+      setImageUploading(false);
+      return image;
+    } catch (error) {
+      console.log(error);
+      setImageUploading(false);
+    }
+  };
+  const handleNewChat = () => {
+    if (aiLoading || imageUploading || approvalLoading) return;
+    setMessages([]);
+    setMessage("");
+    setSelectedImage(null);
+  };
+  const handleSubmit = async () => {
+    setAiLoading(true);
+    if ((!message && !selectedImage) || pendingApproval || approvalLoading) {
+      setAiLoading(false);
+      return;
+    }
+
+    try {
+      let finalmessage = message;
       const msz = message;
       setMessage("");
+
+      let image = uploadImage;
+      if (selectedImage && !image?.secure_url) {
+        setImageUploading(true);
+        image = await uploadTOCloudinary();
+        setImageUploading(false);
+      }
+      if (image?.secure_url) {
+        finalmessage += `\n\nAttached Image URL: ${image.secure_url}`;
+        finalmessage += `\nImage Public ID: ${image.public_id || ""}`;
+      }
+
+      console.log("Final message:", finalmessage);
       setMessages((prev) => {
         return [
           ...prev,
           {
             role: "user",
-            content: message,
+            content: finalmessage,
+            image_url: image?.secure_url,
           },
         ];
       });
       if (!selectedAgent) {
         const res = await chat(msz);
         setMessage("");
+        clearSelectedImage();
         console.log(res?.response?.data?.message);
+        setAiLoading(false);
         setMessages((prev) => {
           return [
             ...prev,
@@ -89,9 +268,13 @@ export default function Home() {
 
         return;
       } else {
-        const res = await agentChat(message, selectedAgent);
-
-        console.log(res?.response?.data?.message);
+        const res = await agentChat(finalmessage, selectedAgent);
+        setAiLoading(false);
+        if (res.interrupted) {
+          clearSelectedImage();
+          createPendingApproval(res);
+          return;
+        }
         setMessages((prev) => {
           return [
             ...prev,
@@ -104,12 +287,150 @@ export default function Home() {
             },
           ];
         });
-
+        clearSelectedImage();
         return;
       }
-    } catch (error) {}
+    } catch (error) {
+      console.log(error);
+    }
   };
 
+  const renderApprovalDetails = () => {
+    if (!pendingApproval) return null;
+    if (pendingApproval.type === "email") {
+      return (
+        <>
+          <div className="space-y-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5">
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">To</p>
+              <p className="break-all text-sm">
+                {pendingApproval?.email?.to || "Not provided"}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">Subject</p>
+              <p className="text-sm">
+                {pendingApproval?.email?.subject || "Not provided"}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">Body</p>
+              <p className="whitespace-pre-wrap break-words text-sm text-zinc-300">
+                {pendingApproval?.email?.body || "Not provided"}
+              </p>
+            </div>
+          </div>
+        </>
+      );
+    }
+    if (pendingApproval.type === "calendar") {
+      return (
+        <>
+          <div className="space-y-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5">
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">Title</p>
+              <p className="break-all text-sm">
+                {pendingApproval?.event?.summary || "Not provided"}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">Description</p>
+              <p className="text-sm">
+                {pendingApproval?.event?.description || "Not provided"}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">Start</p>
+              <p className="flex items-center gap-2 text-sm">
+                <Calendar size={15} />
+                {pendingApproval?.event?.startDateTime
+                  ? new Date(
+                      pendingApproval.event.startDateTime,
+                    ).toLocaleString("en-IN", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                      timeZone: pendingApproval.event.timeZone,
+                    })
+                  : "Not provided"}
+              </p>
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-zinc-500">End</p>
+              <p className="flex items-center gap-2 text-sm">
+                <Clock size={15} />
+                {pendingApproval?.event?.endDateTime
+                  ? new Date(pendingApproval.event.endDateTime).toLocaleString(
+                      "en-IN",
+                      {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: pendingApproval.event.timeZone,
+                      },
+                    )
+                  : "Not provided"}
+              </p>
+              <p className="text-xs text-zinc-500">
+                Timezone: {pendingApproval?.event?.timeZone}
+              </p>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <div className="space-y-3 rounded-xl border border-white/[0.06] bg-black/20 p-3.5">
+          {pendingApproval?.imageUrl && (
+            <img
+              src={pendingApproval.imageUrl}
+              alt="Instagram post preview"
+              className="max-h-72 w-full rounded-lg object-contain"
+            />
+          )}
+
+          <div>
+            <p className="mb-1 text-xs text-zinc-500">Caption</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-zinc-200">
+              {pendingApproval?.caption || "No caption provided"}
+            </p>
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  const handleApproval = async (approved) => {
+    try {
+      if (!pendingApproval || approvalLoading) return;
+      setApprovalLoading(true);
+      const res = await resumeChat(approved, selectedAgent);
+      console.log(res);
+      if (res.interrupted) {
+        clearSelectedImage();
+        createPendingApproval(res);
+        return;
+      }
+      setMessages((prev) => {
+        return [
+          ...prev,
+          {
+            role: "assistant",
+            content:
+              res?.aiResponse ||
+              res?.response?.data?.message ||
+              "Something went wrong...",
+          },
+        ];
+      });
+      setPendingApproval(null);
+      setApprovalLoading(false);
+    } catch (error) {
+      console.log(error);
+      setPendingApproval(null);
+      setApprovalLoading(false);
+    }
+  };
   return (
     <>
       <div className="relative flex h-dvh flex-col overflow-hidden bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,#2b2f3a_0%,#191b21_55%,#121317_100%)] text-white">
@@ -275,6 +596,15 @@ export default function Home() {
                                     : "text-zinc-200"
                                 }`}
                               >
+                                {message?.image_url && (
+                                  <>
+                                    <img
+                                      src={message?.image_url}
+                                      alt="Attached image"
+                                      className="mb-3 max-h-64 rounded-lg object-contain"
+                                    />
+                                  </>
+                                )}
                                 <p className="whitespace-pre-wrap">
                                   {message.content}
                                 </p>
@@ -283,6 +613,92 @@ export default function Home() {
                           </>
                         );
                       })}
+                      {pendingApproval && (
+                        <>
+                          <div className={`rounded-2xl p-4 ${darkPanel}`}>
+                            <div className="mb-4 flex items-center gap-3">
+                              <div
+                                className={`flex size-10 items-center justify-center rounded-xl ${
+                                  pendingApproval?.type === "calendar"
+                                    ? "bg-violet-400/10"
+                                    : pendingApproval?.type === "instagram"
+                                      ? "bg-pink-400/10"
+                                      : "bg-amber-400/10"
+                                }`}
+                              >
+                                {pendingApproval?.type === "calendar" ? (
+                                  <Calendar className="size-5 text-violet-400" />
+                                ) : pendingApproval?.type === "instagram" ? (
+                                  <FaInstagram className="size-5 text-pink-400" />
+                                ) : (
+                                  <Mail className="size-5 text-amber-400" />
+                                )}
+                              </div>
+
+                              <div>
+                                <h3 className="text-sm font-semibold">
+                                  {pendingApproval?.type === "calendar"
+                                    ? "Calendar Approval Required"
+                                    : pendingApproval?.type === "instagram"
+                                      ? "Instagram Publish Approval"
+                                      : "Email Approval Required"}
+                                </h3>
+
+                                <p className="text-xs text-zinc-400">
+                                  {pendingApproval?.type === "instagram"
+                                    ? "Review the image and caption before publishing."
+                                    : pendingApproval?.type === "calendar"
+                                      ? "Review the event before creating it."
+                                      : "Review the email before sending."}
+                                </p>
+                              </div>
+                            </div>
+
+                            {renderApprovalDetails()}
+                            <div className="mt-4 flex justify-end gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                disabled={approvalLoading}
+                                onClick={() => handleApproval(false)}
+                                className="rounded-xl border-red-500/25 bg-transparent text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                              >
+                                <X className="mr-2 size-4" />
+                                {approvalLoading ? "Processing..." : "Reject"}
+                              </Button>
+                              <Button
+                                type="button"
+                                disabled={approvalLoading}
+                                onClick={() => handleApproval(true)}
+                                className={whiteBtn}
+                              >
+                                <Check className="mr-2 size-4" />
+                                {approvalLoading
+                                  ? "Processing..."
+                                  : pendingApproval?.type === "calendar"
+                                    ? "Approve & Create"
+                                    : pendingApproval?.type === "instagram"
+                                      ? "Approve & Publish"
+                                      : "Approve & Send"}
+                              </Button>
+                            </div>
+                          </div>
+                        </>
+                      )}
+                      {aiLoading && (
+                        <>
+                          <div className="flex items-center gap-3">
+                            <div className="grid size-8 place-items-center rounded-lg bg-white text-zinc-900">
+                              <Workflow size={15} className="animate-pulse" />
+                            </div>
+                            <div className="text-sm text-zinc-400">
+                              {imageUploading
+                                ? "Uploading image to Cloudinary..."
+                                : "Automate Ai is thinking..."}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </>
                   )}
                 </div>
@@ -292,6 +708,37 @@ export default function Home() {
                 <form
                   className={`mx-auto w-full max-w-2xl rounded-2xl p-3 transition-colors focus-within:border-white/25 ${darkPanel}`}
                 >
+                  {imagePreview && (
+                    <>
+                      <div className="mb-3 flex items-start gap-3 rounded-xl border border-white/10 bg-black/20 p-2.5">
+                        <img
+                          src={imagePreview}
+                          alt="Selected upload preview"
+                          className="size-20 rounded-lg object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs text-zinc-300">
+                            {selectedImage?.name}
+                          </p>
+                          <p className="mt-1 text-[11px] text-zinc-500">
+                            {uploadImage
+                              ? "Uploaded to Cloudinary"
+                              : "Will upload to Cloudinary when sent"}
+                          </p>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Remove image"
+                            onClick={clearSelectedImage}
+                            className="size-8 text-zinc-400 hover:text-red-400"
+                          >
+                            <Trash2 size={15} />
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  )}
                   <Textarea
                     id="agent-prompt"
                     onChange={(e) => {
@@ -306,12 +753,22 @@ export default function Home() {
                   <div className="flex items-center justify-between gap-3 pt-2">
                     <div className="flex min-w-0 items-center gap-2">
                       <Button
+                        onClick={() => fileInputRef.current.click()}
                         type="button"
                         variant="ghost"
                         aria-label="Attach image"
                         title="Attach image"
                         className="size-8 rounded-lg text-zinc-300 hover:bg-white/10 hover:text-white"
                       >
+                        <input
+                          onChange={(e) => {
+                            handleSelectImage(e);
+                          }}
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          hidden
+                        />
                         <ImagePlus size={17} />
                       </Button>
                       <DropdownMenu>
@@ -378,6 +835,22 @@ export default function Home() {
 
                     <div className="flex items-center gap-2">
                       <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={
+                          approvalLoading || aiLoading || imageUploading
+                        }
+                        onClick={() => {
+                          handleNewChat();
+                        }}
+                        className="h-8 rounded-lg border border-transparent px-3 text-xs font-medium text-zinc-400 transition-all duration-200 ease-in-out hover:border-white/10 hover:bg-white/10 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/20"
+                      >
+                        New Chat
+                      </Button>
+                      <Button
+                        disabled={
+                          approvalLoading || aiLoading || imageUploading
+                        }
                         type="submit"
                         size="icon"
                         aria-label="Send message"
